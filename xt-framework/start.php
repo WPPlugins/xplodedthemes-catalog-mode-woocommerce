@@ -1,0 +1,315 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * XT Framework
+ *
+ * @package    XTFW_Framework
+ * @subpackage XTFW_Framework/includes
+ * @author     XplodedThemes
+ *
+ * Text Domain: xt-framework
+ * Domain Path: /languages/
+ * License:     GPL-2.0+
+ * License URI: http://www.gnu.org/licenses/gpl-2.0.txt
+ */
+
+/**
+ * XT Plugin Framework Version.
+ *
+ * @var string
+ */
+$this_fw_version = '2.5.19'; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Read by other framework copies (first 450 bytes of this file); keep name and position.
+
+/**
+ * Special logic to make sure that every XT plugin framework
+ * will ALWAYS be loaded with the newest version from the active plugins.
+ *
+ * @since 1.0.0
+ */
+
+global $xtfw_active_plugins;
+
+require_once dirname( __FILE__ ) . '/includes/functions-bootstrap.php';
+
+// Require FW essentials (each function is guarded, so an older copy may already have defined them).
+require_once dirname( __FILE__ ) . '/includes/functions-essential.php';
+
+if ( ! function_exists( 'xtfw_find_caller_plugin_file' ) ) {
+    // Require FW loader functions.
+    require_once dirname( __FILE__ ) . '/includes/functions-loader.php';
+}
+
+
+$xtfw_file_path      = xtfw_normalize_path( __FILE__ );
+$xtfw_root_path = dirname( $xtfw_file_path );
+
+$xtfw_this_fw_relative_path = plugin_basename( $xtfw_root_path );
+
+if ( ! isset( $xtfw_active_plugins ) ) {
+    // Load all active XT Framework powered plugins.
+    $xtfw_active_plugins = get_option( 'xtfw_active_plugins', new stdClass() );
+
+    if(!is_object($xtfw_active_plugins)) {
+        $xtfw_active_plugins = new stdClass();
+        update_option( 'xtfw_active_plugins', $xtfw_active_plugins);
+    }
+
+    if ( ! isset( $xtfw_active_plugins->plugins ) ) {
+        $xtfw_active_plugins->plugins = array();
+    }
+}
+
+if ( empty( $xtfw_active_plugins->abspath ) ) {
+    /**
+     * Store the WP install absolute path reference to identify environment change
+     * while replicating the storage.
+     */
+    $xtfw_active_plugins->abspath = ABSPATH;
+} else {
+    if ( ABSPATH !== $xtfw_active_plugins->abspath ) {
+        /**
+         * WordPress path has changed, cleanup the FW references cache.
+         * This resolves issues triggered when spinning a staging environments
+         * while replicating the database.
+         */
+        $xtfw_active_plugins->abspath = ABSPATH;
+        $xtfw_active_plugins->plugins = array();
+        unset( $xtfw_active_plugins->newest );
+    } else {
+        /**
+         * Make sure FW references are still valid. This resolves
+         * issues when users hard delete modules via FTP.
+         */
+        $xtfw_has_changes = false;
+        foreach ( $xtfw_active_plugins->plugins as $xtfw_fw_path => $xtfw_fw_data ) {
+            if ( ! file_exists( WP_PLUGIN_DIR . '/' . $xtfw_fw_path ) ) {
+                unset( $xtfw_active_plugins->plugins[ $xtfw_fw_path ] );
+                $xtfw_has_changes = true;
+            }
+        }
+
+        if ( $xtfw_has_changes ) {
+            if ( empty( $xtfw_active_plugins->plugins ) ) {
+                unset( $xtfw_active_plugins->newest );
+            }
+
+            update_option( 'xtfw_active_plugins', $xtfw_active_plugins );
+        }
+    }
+}
+
+
+// Update current FW info based on the FW path.
+if ( ! isset( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] ) ||
+    $this_fw_version != $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->version
+) {
+
+    $xtfw_plugin_path = plugin_basename( xtfw_find_direct_caller_plugin_file( $xtfw_file_path ) );
+
+    $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] = (object) array(
+        'version'     => $this_fw_version,
+        'timestamp'   => time(),
+        'plugin_path' => $xtfw_plugin_path,
+    );
+}
+
+$xtfw_is_current_fw_newest = isset( $xtfw_active_plugins->newest ) && ( $xtfw_this_fw_relative_path == $xtfw_active_plugins->newest->fw_path );
+
+$xtfw_is_current_full_fw = is_dir( xtfw_normalize_path( WP_PLUGIN_DIR . '/' . $xtfw_this_fw_relative_path . '/includes/license' ));
+$xtfw_is_newest_full_fw = isset( $xtfw_active_plugins->newest ) && is_dir( xtfw_normalize_path( WP_PLUGIN_DIR . '/' . $xtfw_active_plugins->newest->fw_path . '/includes/license' ));
+
+if ( ! isset( $xtfw_active_plugins->newest ) ) {
+
+    /**
+     * This will be executed only once, for the first time a XTFW_Framework powered plugin is activated.
+     */
+    xtfw_update_fw_newest_version( $xtfw_this_fw_relative_path, $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->plugin_path );
+
+    $xtfw_is_current_fw_newest = true;
+
+} else if ( (version_compare( $xtfw_active_plugins->newest->version, $this_fw_version, '<' ) && $xtfw_is_current_full_fw) || ($xtfw_is_current_full_fw && ($xtfw_is_current_full_fw !== $xtfw_is_newest_full_fw))) {
+
+    /**
+     * Current FW is newer than the newest stored FW at the same time is the full version.
+     * OR If the current FW is a full version however, the newest one stored is not.
+     */
+    xtfw_update_fw_newest_version( $xtfw_this_fw_relative_path, $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->plugin_path );
+
+    if ( class_exists( 'XTFW_Framework' ) ) {
+        // Older FW version was already loaded.
+
+        if ( ! $xtfw_active_plugins->newest->in_activation ) {
+            // Re-order plugins to load this plugin first.
+            xtfw_newest_fw_plugin_first();
+        }
+
+        /**
+         * Refresh page only if no fw is network activated to avoid infinite loop issue since
+         * Multi-site network activated plugin are always loaded prior to site plugins so if
+         * there's a plugin activated in the network mode that has an older version of the SDK
+         * of another plugin which is site activated that has new FW version, the functions-essential.php
+         * will be loaded from the older FW. Same thing about MU plugins (loaded even before network activated plugins).
+         */
+
+        if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+            require_once( ABSPATH . '/wp-admin/includes/plugin.php' );
+        }
+
+        $xtfw_network_activated_plugins = 0;
+        foreach($xtfw_active_plugins->plugins as $xtfw_plugin) {
+
+            if(is_plugin_active_for_network($xtfw_plugin->plugin_path)) {
+                $xtfw_network_activated_plugins++;
+            }
+        }
+
+        if(empty($xtfw_network_activated_plugins)) {
+            xtfw_redirect( xtfw_get_refresh_url() );
+        }
+    }
+
+} else {
+
+    if ( ! function_exists( 'get_plugins' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+
+    $xtfw_newest_fw_starter_path = ! empty( $xtfw_active_plugins->newest->fw_path )
+        ? xtfw_normalize_path( WP_PLUGIN_DIR . '/' . $xtfw_active_plugins->newest->fw_path . '/start.php' )
+        : '';
+
+    $xtfw_is_newest_fw_path_valid = ! empty( $xtfw_newest_fw_starter_path ) && file_exists( $xtfw_newest_fw_starter_path );
+
+    if ( ! $xtfw_is_newest_fw_path_valid && ! $xtfw_is_current_fw_newest ) {
+        // Plugin with newest FW is no longer active, or FW was moved to a different location.
+        unset( $xtfw_active_plugins->plugins[ $xtfw_active_plugins->newest->fw_path ] );
+    }
+
+    if ( ! ( $xtfw_active_plugins->newest->in_activation ) ||
+        ! $xtfw_is_newest_fw_path_valid ||
+        // Is newest FW downgraded.
+        ( $xtfw_this_fw_relative_path == $xtfw_active_plugins->newest->fw_path &&
+            version_compare( $xtfw_active_plugins->newest->version, $this_fw_version, '>' ) )
+    ) {
+        /**
+         * Plugin with newest FW is no longer active.
+         * OR
+         * The newest FW was in the current plugin. BUT, seems like the version of
+         * the FW was downgraded to a lower FW.
+         */
+        // Find the active plugin with the newest FW version and update the newest reference.
+        xtfw_fallback_to_newest_active_fw();
+    } else {
+        if ( $xtfw_this_fw_relative_path == $xtfw_active_plugins->newest->fw_path &&
+            ( $xtfw_active_plugins->newest->in_activation ||
+                ( class_exists( 'XTFW_Framework' ) && ( ! defined( 'XTFW_VERSION' ) || version_compare( XTFW_VERSION, $this_fw_version, '<' ) ) )
+            )
+
+        ) {
+            if ( $xtfw_active_plugins->newest->in_activation ) {
+                // Plugin no more in activation.
+                $xtfw_active_plugins->newest->in_activation = false;
+                update_option( 'xtfw_active_plugins', $xtfw_active_plugins );
+            }
+
+            // Reorder plugins to load plugin with newest FW first.
+            if ( xtfw_newest_fw_plugin_first() ) {
+                // Refresh page after re-order to make sure activated plugin loads newest FW.
+                if ( class_exists( 'XTFW_Framework' ) ) {
+                    xtfw_redirect( xtfw_get_refresh_url() );
+                }
+            }
+        }
+    }
+}
+
+// If FW not already loaded, Load It.
+if ( ! class_exists( 'XTFW_Framework' ) ) {
+
+    if ( ! defined( 'XTFW_VERSION' ) ) {
+        define( 'XTFW_VERSION', $this_fw_version );
+    }
+
+    $xtfw_plugins_dir_path = xtfw_normalize_path( trailingslashit( WP_PLUGIN_DIR ) );
+
+    if ( 0 === strpos( $xtfw_file_path, $xtfw_plugins_dir_path ) ) {
+        // No symlinks
+    } else {
+        /**
+         * This logic finds the FW symlink and set XTFW_DIR to use it.
+         */
+        $xtfw_fw_symlink = null;
+
+        // Try to load FW's symlink from cache.
+        if ( isset( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] ) &&
+            is_object( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] ) &&
+            ! empty( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->fw_symlink )
+        ) {
+            $xtfw_fw_symlink = $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->fw_symlink;
+            if ( 0 === strpos( $xtfw_fw_symlink, $xtfw_plugins_dir_path ) ) {
+                /**
+                 * Make the symlink path relative.
+                 */
+                $xtfw_fw_symlink = substr( $xtfw_fw_symlink, strlen( $xtfw_plugins_dir_path ) );
+
+                $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->fw_symlink = $xtfw_fw_symlink;
+                update_option( 'xtfw_active_plugins', $xtfw_active_plugins );
+            }
+
+            $xtfw_realpath = realpath( $xtfw_plugins_dir_path . $xtfw_fw_symlink );
+            if ( ! is_string( $xtfw_realpath ) || ! file_exists( $xtfw_realpath ) ) {
+                $xtfw_fw_symlink = null;
+            }
+        }
+
+        if ( empty( $xtfw_fw_symlink ) ) // Has symlinks, therefore, we need to configure XTFW_DIR based on the symlink.
+        {
+            $xtfw_partial_path_right = basename( $xtfw_file_path );
+            $xtfw_partial_path_left  = dirname( $xtfw_file_path );
+            $xtfw_realpath           = realpath( $xtfw_plugins_dir_path . $xtfw_partial_path_right );
+
+            while ( '/' !== $xtfw_partial_path_left &&
+                ( false === $xtfw_realpath || $xtfw_file_path !== xtfw_normalize_path( $xtfw_realpath ) )
+            ) {
+                $xtfw_partial_path_right     = trailingslashit( basename( $xtfw_partial_path_left ) ) . $xtfw_partial_path_right;
+                $xtfw_partial_path_left_prev = $xtfw_partial_path_left;
+                $xtfw_partial_path_left      = dirname( $xtfw_partial_path_left_prev );
+
+                /**
+                 * Avoid infinite loop if for example `$xtfw_partial_path_left_prev` is `C:/`, in this case,
+                 * `dirname( 'C:/' )` will return `C:/`.
+                 */
+                if ( $xtfw_partial_path_left === $xtfw_partial_path_left_prev ) {
+                    $xtfw_partial_path_left = '';
+                    break;
+                }
+
+                $xtfw_realpath = realpath( $xtfw_plugins_dir_path . $xtfw_partial_path_right );
+            }
+
+            if ( ! empty( $xtfw_partial_path_left ) && '/' !== $xtfw_partial_path_left ) {
+                $xtfw_fw_symlink = xtfw_normalize_path( dirname( $xtfw_partial_path_right ) );
+
+                // Cache value.
+                if ( isset( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] ) &&
+                    is_object( $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ] )
+                ) {
+                    $xtfw_active_plugins->plugins[ $xtfw_this_fw_relative_path ]->fw_symlink = $xtfw_fw_symlink;
+                    update_option( 'xtfw_active_plugins', $xtfw_active_plugins );
+                }
+            }
+        }
+
+        if ( ! empty( $xtfw_fw_symlink ) ) {
+            // Set FW dir to the symlink path.
+            define( 'XTFW_DIR', $xtfw_plugins_dir_path . $xtfw_fw_symlink );
+        }
+    }
+
+    // Load FW files.
+    require_once dirname( __FILE__ ) . '/require.php';
+
+}

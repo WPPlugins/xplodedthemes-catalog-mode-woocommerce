@@ -1,0 +1,8 @@
+Third-Party Notices
+
+Portions of this plugin include modified third-party code.
+Copyright 2015-2025 Your Inspiration Solutions S.L.U.
+Modifications Copyright 2026 XplodedThemes.
+Licensed under GNU GPL version 3 or later: https://www.gnu.org/licenses/gpl-3.0.html
+
+Bundled libraries and assets retain their respective copyright and license notices alongside their code.
