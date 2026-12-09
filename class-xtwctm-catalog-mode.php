@@ -25,22 +25,6 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 	class XTWCTM_Catalog_Mode {
 
 		/**
-		 * Panel object
-		 *
-		 * @since   1.0.0
-		 * @var     object|null Panel placeholder
-		 * @see     admin/class-admin.php
-		 */
-		protected $panel;
-
-		/**
-		 * XT WooCommerce Catalog Mode panel page
-		 *
-		 * @var string
-		 */
-		protected $panel_page = 'xt-woo-catalog-mode';
-
-		/**
 		 * Single instance of the class
 		 *
 		 * @since 1.3.0
@@ -77,7 +61,6 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 			add_filter( 'plugin_action_links_' . plugin_basename( XTWCTM_DIR . '/' . basename( XTWCTM_FILE ) ), array( $this, 'action_links' ) );
 
 			$this->include_files();
-			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts_admin' ) );
 
 			if ( ! is_admin() || $this->is_quick_view() || wp_doing_ajax() ) {
 
@@ -99,37 +82,6 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 		 */
 		public function include_files() {
 			include_once 'includes/xtwctm-functions.php';
-		}
-
-		/**
-		 * ADMIN FUNCTIONS
-		 */
-
-		/**
-		 * Enqueue script file
-		 *
-		 * @return void
-		 * @since  2.0.0
-		 */
-		public function enqueue_scripts_admin() {
-
-			wp_register_style( 'xtwctm-admin', xtwctm()->plugin_url( 'assets/css', 'admin' . str_replace( '-min', '.min', XTFW_SCRIPT_SUFFIX ) . '.css' ), array(), XTWCTM_VERSION );
-
-			if ( ! empty( $_GET['page'] ) && ( sanitize_text_field( wp_unslash( $_GET['page'] ) ) === $this->panel_page || 'xt_vendor_ctm_settings' === sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				wp_enqueue_style( 'xtwctm-admin' );
-			}
-		}
-
-		/**
-		 * Add a panel under the XT plugin menu
-		 *
-		 * @return void
-		 * @since   1.0.0
-		 * @use     XT framework admin tabs
-		 * @see     admin/class-admin.php
-		 */
-		public function add_menu_page() {
-			return;
 		}
 
 		/**
@@ -268,28 +220,7 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 		 */
 		public function apply_catalog_mode( $product_id ) {
 
-			$apply = false;
-
-			if ( ! $this->check_user_admin_enable() ) {
-				$target_users = apply_filters( 'xtwctm_get_vendor_option', get_option( 'xtwctm_apply_users', 'all' ), $product_id, 'xtwctm_apply_users' );
-
-				$apply = 'all' === $target_users || ! is_user_logged_in();
-
-				if ( is_callable( array( $this, 'country_check' ) ) ) {
-					$apply = $this->country_check( $apply, $product_id );
-				}
-
-				// Applies date and time check only if the user needs to have Catalog Mode applied.
-				if ( $apply ) {
-					if ( is_callable( array( $this, 'timeframe_check' ) ) ) {
-						$apply = $this->timeframe_check( $apply );
-					}
-
-					if ( is_callable( array( $this, 'dateframe_check' ) ) ) {
-						$apply = $this->dateframe_check( $apply );
-					}
-				}
-			}
+			$apply = ! $this->check_user_admin_enable();
 
 			return apply_filters( 'xtwctm_applied_roles', $apply, $product_id );
 		}
@@ -333,6 +264,28 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 		 */
 		public function hide_add_to_cart_loop_alt( $html, $product ) {
 			return $this->check_hide_add_cart( false, $product->get_id() ) ? '' : $html;
+		}
+
+		/**
+		 * "Add to Cart in catalog mode": whether it is hidden for a product on the shop pages, on its
+		 * product page, or for buying it (hidden everywhere).
+		 *
+		 * @param int  $product_id   The product ID.
+		 * @param bool $single       Product page (else the shop pages).
+		 * @param bool $for_purchase Hidden on every page, so it cannot be bought.
+		 *
+		 * @return bool
+		 */
+		public function add_to_cart_hidden( $product_id, $single, $for_purchase = false ) {
+
+			$settings = get_option( 'xtwctm_hide_add_to_cart_settings', array() );
+			$where    = is_array( $settings ) && isset( $settings['where'] ) ? (string) $settings['where'] : 'all';
+
+			if ( 'all' === $where || $for_purchase ) {
+				return 'all' === $where;
+			}
+
+			return ( $single ? 'product' : 'shop' ) === $where;
 		}
 
 		/**
@@ -380,31 +333,7 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 					}
 				}
 
-				$atc_settings_general = wp_parse_args(
-					(array) apply_filters(
-						'xtwctm_get_vendor_option',
-						get_option(
-							'xtwctm_hide_add_to_cart_settings',
-							array(
-								'action' => 'hide',
-								'where'  => 'all',
-								'items'  => 'all',
-							)
-						),
-						$product->get_id(),
-						'xtwctm_hide_add_to_cart_settings'
-					),
-					array(
-						'action' => 'hide',
-						'where'  => 'all',
-						'items'  => 'all',
-					)
-				);
-				$behavior             = $atc_settings_general['action'];
-				$where                = $atc_settings_general['where'];
-				$items                = $atc_settings_general['items'];
-				$can_hide             = true;
-				$exclusion            = false;
+				$can_hide = true;
 
 				if ( ! $single ) {
 					$hide_variations = apply_filters( 'xtwctm_get_vendor_option', get_option( 'xtwctm_hide_variations', 'no' ), $product->get_id(), 'xtwctm_hide_variations' );
@@ -427,43 +356,7 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 					$can_hide = true;
 				}
 
-				if ( 'all' !== $items ) {
-					$exclusion = apply_filters( 'xtwctm_get_exclusion', ( 'hide' === $behavior ? 'show' : 'hide' ), $product->get_id(), 'atc', $behavior );
-				}
-
-				if ( ! $single ) {
-
-					switch ( true ) {
-						case 'hide' === $behavior && 'all' === $where && 'all' === $items:
-						case 'hide' === $behavior && 'shop' === $where && 'all' === $items:
-						case 'show' === $behavior && 'product' === $where && 'all' === $items:
-						case 'hide' === $behavior && 'all' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'hide' === $behavior && 'shop' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'show' === $behavior && 'product' === $where && 'all' !== $items:
-						case 'show' === $behavior && 'shop' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'show' === $behavior && 'all' === $where && 'all' !== $items && 'hide' === $exclusion:
-							$hide_add_to_cart = true;
-							break;
-						default:
-							$hide_add_to_cart = false;
-					}
-				} else {
-
-					switch ( true ) {
-						case 'hide' === $behavior && 'all' === $where && 'all' === $items:
-						case 'hide' === $behavior && 'product' === $where && 'all' === $items:
-						case 'show' === $behavior && 'shop' === $where && 'all' === $items:
-						case 'hide' === $behavior && 'all' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'hide' === $behavior && 'product' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'show' === $behavior && 'shop' === $where && 'all' !== $items:
-						case 'show' === $behavior && 'product' === $where && 'all' !== $items && 'hide' === $exclusion:
-						case 'show' === $behavior && 'all' === $where && 'all' !== $items && 'hide' === $exclusion:
-							$hide_add_to_cart = true;
-							break;
-						default:
-							$hide_add_to_cart = false;
-					}
-				}
+				$hide_add_to_cart = $this->add_to_cart_hidden( $product->get_id(), $single );
 
 				// Set "Add to cart" button as hidden.
 				if ( $hide_add_to_cart && $this->apply_catalog_mode( $product->get_id() ) && $can_hide ) {
@@ -530,6 +423,8 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 
 				$args = array(
 					'.widget.woocommerce.widget_shopping_cart',
+					// Block themes: the Mini-Cart block of the header.
+					'.wp-block-woocommerce-mini-cart',
 					'.xt_woofc',
 					'.xt_woofc-redeem-message',
 				);
@@ -637,34 +532,7 @@ if ( ! class_exists( 'XTWCTM_Catalog_Mode' ) ) {
 					return true;
 				}
 
-				$atc_settings_general = wp_parse_args(
-					(array) apply_filters(
-						'xtwctm_get_vendor_option',
-						get_option(
-							'xtwctm_hide_add_to_cart_settings',
-							array(
-								'action' => 'hide',
-								'where'  => 'all',
-								'items'  => 'all',
-							)
-						),
-						$product_id,
-						'xtwctm_hide_add_to_cart_settings'
-					),
-					array(
-						'action' => 'hide',
-						'where'  => 'all',
-						'items'  => 'all',
-					)
-				);
-				$behavior             = $atc_settings_general['action'];
-				$where                = $atc_settings_general['where'];
-
-				if ( 'all' !== $atc_settings_general['items'] ) {
-					$behavior = apply_filters( 'xtwctm_get_exclusion', ( 'hide' === $behavior ? 'show' : 'hide' ), $product_id, 'atc', $behavior );
-				}
-
-				$hide_add_to_cart = ( 'hide' === $behavior && 'all' === $where );
+				$hide_add_to_cart = $this->add_to_cart_hidden( $product_id, true, true );
 
 				// Set "Add to cart" button as hidden.
 				if ( $hide_add_to_cart && $this->apply_catalog_mode( $product_id ) ) {

@@ -21,16 +21,21 @@ if ( ! class_exists( 'XTFW_Plugin' ) ) {
 		public $dependencies = array();
 		public $conflicts = array();
         public $wc_hpos = true;
+        public $wc_cart_checkout_blocks = null;
 		public $top_menu = false;
         public $premium_only = false;
         public $trial_days = 14;
+        public $requires_framework = '';
+        public $schema = null;
+        public $wporg = null;
         public $file;
 
 		public function __construct( $params ) {
 
 			$params = json_decode( json_encode( $params ) );
 
-            if(!empty($params->market) && !empty($params->markets)) {
+            // A plugin may run in a market it has no entry for (e.g. 'wordpress' while its licensing IDs are placeholders).
+            if(!empty($params->market) && !empty($params->markets) && isset($params->markets->{$params->market})) {
 
                 $params->market_product = $params->markets->{$params->market};
 
@@ -100,6 +105,16 @@ if ( ! class_exists( 'XTFW_Plugin' ) ) {
 
         public function wc_hpos() {
             return $this->wc_hpos;
+        }
+
+        /**
+         * Cart and Checkout blocks compatibility: true or false when the plugin declares it, null
+         * (nothing declared) by default.
+         *
+         * @since 2.6.0
+         */
+        public function wc_cart_checkout_blocks() {
+            return $this->wc_cart_checkout_blocks;
         }
 
 		public function top_menu() {

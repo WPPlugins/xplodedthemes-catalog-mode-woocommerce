@@ -11,7 +11,7 @@
  * Plugin Name: XT Catalog Mode for WooCommerce
  * Plugin URI:  https://xplodedthemes.com/products/woo-catalog-mode/
  * Description: Turn your WooCommerce store into a catalog by hiding purchase actions and disabling cart and checkout flows.
- * Version:     1.0.9
+ * Version:     1.1.4
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -40,7 +40,7 @@ if ( empty( $l10n['xt-woo-catalog-mode'] ) && class_exists( 'NOOP_Translations' 
 define( 'XTWCTM_FILE', __FILE__ );
 define( 'XTWCTM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'XTWCTM_URL', plugin_dir_url( __FILE__ ) );
-define( 'XTWCTM_VERSION', '1.0.9' );
+define( 'XTWCTM_VERSION', '1.1.4' );
 define( 'XTWCTM_SLUG', 'xt-woo-catalog-mode' );
 define( 'XTWCTM_INIT', plugin_basename( __FILE__ ) );
 define( 'XTWCTM_TEMPLATE_PATH', trailingslashit( XTWCTM_DIR . 'templates' ) );
@@ -52,7 +52,7 @@ $xtwctm_market = (strpos($xtwctm_market, 'XT_MARKET') !== false) ? 'freemius' : 
 $xtwctm_market = (defined('XT_MARKET')) ? XT_MARKET : $xtwctm_market;
 
 $xtwctm_plugin = array(
-    'version'       => '1.0.9',
+    'version'       => '1.1.0',
     'name'          => 'Catalog Mode for WooCommerce',
     'menu_name'     => 'Catalog Mode',
     'url'           => 'https://xplodedthemes.com/products/woo-catalog-mode/',
@@ -79,6 +79,12 @@ $xtwctm_plugin = array(
 		)
 	),
     'conflicts' => array(),
+    // XT Framework 3: the settings app, live preview, modules and Insights come from this schema. It keeps
+    // every setting in its 1.0.x `xtwctm_*` option (storage-compatible), so nothing is migrated. An older
+    // (2.x) framework copy ignores both keys and runs the plugin exactly as before.
+    'schema'        => __DIR__ . '/admin/settings-schema.php',
+    // WordPress.org build = the free build, which ships without includes/pro.
+    'wporg'         => ! is_dir( __DIR__ . '/includes/pro' ),
     'file'          => __FILE__
 );
 

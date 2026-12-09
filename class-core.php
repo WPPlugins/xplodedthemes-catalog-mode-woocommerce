@@ -45,18 +45,36 @@ class XTWCTM_Core extends XT_Framework {
      * @access   public
      */
     public function bootstrap() {
+        // Pro builds answer the Pro questions from includes/pro, which the free build does not contain.
+        if ( is_readable( __DIR__ . '/includes/pro/core.php' ) ) {
+            require_once __DIR__ . '/includes/pro/core.php';
+        }
         if ( !defined( 'XTWCTM_PREMIUM' ) ) {
-            $premium_enabled = false;
-            define( 'XTWCTM_PREMIUM', $premium_enabled );
+            define( 'XTWCTM_PREMIUM', (bool) apply_filters( 'xtwctm_premium_enabled', false, $this ) );
         }
         if ( !defined( 'XTWCTM_FREE_INIT' ) ) {
             define( 'XTWCTM_FREE_INIT', XTWCTM_INIT );
         }
+        // Helpers and field shapes the Framework 3 settings schema uses (harmless on an older framework copy).
+        require_once __DIR__ . '/admin/settings-schema-functions.php';
         parent::bootstrap();
         if ( $this->plugin_dependencies()->passed() ) {
             $this->catalog_mode();
         }
+        // Framework 3 parts (settings app, Insights). The bundled framework copy is newer than 3.0.0.22 and
+        // wins the framework election, so this always runs; the guard only protects against a broken copy.
+        if ( defined( 'XTFW_VERSION' ) && version_compare( XTFW_VERSION, '3.0.0.22', '>=' ) && class_exists( 'XTFW\\Settings\\Legacy_Reads' ) && method_exists( $this, 'options' ) && $this->options() ) {
+            require_once __DIR__ . '/includes/class-xtwctm-v3.php';
+            $this->v3_glue = new XTWCTM_V3($this);
+        }
     }
+
+    /**
+     * Framework 3 glue.
+     *
+     * @var XTWCTM_V3|null
+     */
+    protected $v3_glue = null;
 
     /**
      * Load Freemius License Manager
@@ -138,7 +156,9 @@ class XTWCTM_Core extends XT_Framework {
      */
     public function catalog_mode() {
         if ( empty( $this->catalog_mode ) ) {
-            $this->catalog_mode = XTWCTM_Catalog_Mode::get_instance();
+            // The Pro build supplies its own catalog mode rules.
+            $instance = apply_filters( 'xtwctm_catalog_mode_instance', null );
+            $this->catalog_mode = ( $instance instanceof XTWCTM_Catalog_Mode ? $instance : XTWCTM_Catalog_Mode::get_instance() );
         }
         return $this->catalog_mode;
     }
