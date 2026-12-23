@@ -11,7 +11,7 @@
  * Plugin Name: XT Catalog Mode for WooCommerce
  * Plugin URI:  https://xplodedthemes.com/products/woo-catalog-mode/
  * Description: Turn your WooCommerce store into a catalog by hiding purchase actions and disabling cart and checkout flows.
- * Version:     1.1.4
+ * Version:     1.1.5
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -40,7 +40,7 @@ if ( empty( $l10n['xt-woo-catalog-mode'] ) && class_exists( 'NOOP_Translations' 
 define( 'XTWCTM_FILE', __FILE__ );
 define( 'XTWCTM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'XTWCTM_URL', plugin_dir_url( __FILE__ ) );
-define( 'XTWCTM_VERSION', '1.1.4' );
+define( 'XTWCTM_VERSION', '1.1.5' );
 define( 'XTWCTM_SLUG', 'xt-woo-catalog-mode' );
 define( 'XTWCTM_INIT', plugin_basename( __FILE__ ) );
 define( 'XTWCTM_TEMPLATE_PATH', trailingslashit( XTWCTM_DIR . 'templates' ) );

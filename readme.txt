@@ -2,10 +2,10 @@
 Contributors: xplodedthemes
 Tags: woocommerce catalog mode, catalog mode, hide add to cart, product catalog, disable checkout
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -111,6 +111,11 @@ This plugin works without any account or outside service. It contacts these serv
 * XplodedThemes news. The XT dashboard shows news that ships with the plugin. Only on sites whose administrator opted in to usage sharing (above), it also reads the latest list once a day from https://xplodedthemes.com/wp-json/xt/v1/announcements. That request sends no site or user data. [Privacy policy](https://xplodedthemes.com/privacy-policy/).
 
 == Changelog ==
+
+= 1.1.5 - 2026-12-22 =
+* New: XT Framework 3.0.0.51: the notices of every XT plugin now share one "XT Plugins" card at the top of the WordPress admin, with a count and the name of the plugin each one comes from. Each notice can be dismissed without a reload, and notices from WordPress and other plugins are unchanged
+* New: XT dashboard, Browse plugins lists every XT plugin with a link to its page; plugins on WordPress.org install from there in one click
+* Fix: the newest XT Framework copy runs whatever order XT plugins load in
 
 = 1.1.4 - 2026-12-08 =
 * Security: XT Framework 3.0.0.43. The Plans and Pricing screen no longer acts on redirect messages posted by other websites (one could send the screen to any address, javascript: links included), and the plugin's admin screens now tell the browser to cut the link to a window from another site that opened them.
